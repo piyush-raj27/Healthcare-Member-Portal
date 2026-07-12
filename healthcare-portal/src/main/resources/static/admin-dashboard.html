@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Admin Dashboard · Healthcare Member Portal</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="brand">Healthcare Member Portal <span class="tag-admin">· ADMIN</span></div>
+    <div>
+        <span class="user-info" id="userInfo"></span>
+        <button onclick="Auth.logout()">Logout</button>
+    </div>
+</div>
+
+<div class="container">
+    <div class="search-bar">
+        <input type="text" id="searchInput" placeholder="Search members by name or Member ID...">
+        <button onclick="doSearch()">Search</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr><th>Member ID</th><th>Name</th><th>DOB</th><th>Plan</th><th>Status</th></tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+    </table>
+
+    <div class="panel">
+        <h2>Onboard New Member</h2>
+        <form id="memberForm">
+            <label>First Name</label><input type="text" id="firstName" required>
+            <label>Last Name</label><input type="text" id="lastName" required>
+            <label>Date of Birth</label><input type="date" id="dob" required>
+            <label>Phone</label><input type="text" id="phone">
+            <label>Email</label><input type="email" id="email">
+            <label>Plan Type</label>
+            <select id="planType">
+                <option>Gold</option><option>Silver</option><option>Bronze</option>
+            </select>
+            <button type="submit" class="btn-primary">Add Member</button>
+        </form>
+    </div>
+
+    <div class="panel">
+        <h2>Portal Users</h2>
+        <table>
+            <thead><tr><th>Username</th><th>Full Name</th><th>Role</th><th>Status</th></tr></thead>
+            <tbody id="usersBody"></tbody>
+        </table>
+
+        <h2 style="margin-top:20px;">Create User (Admin / Provider)</h2>
+        <form id="userForm">
+            <label>Username</label><input type="text" id="newUsername" required>
+            <label>Full Name</label><input type="text" id="newFullName" required>
+            <label>Temporary Password</label><input type="password" id="newPassword" required>
+            <label>Role</label>
+            <select id="newRole"><option value="PROVIDER">PROVIDER</option><option value="ADMIN">ADMIN</option></select>
+            <button type="submit" class="btn-primary">Create User</button>
+        </form>
+    </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+    Auth.requireRole('ADMIN');
+    document.getElementById('userInfo').textContent = `${Auth.getFullName()} (${localStorage.getItem('username')})`;
+
+    async function doSearch() {
+        const q = document.getElementById('searchInput').value;
+        try {
+            const page = await Api.searchMembers(q);
+            renderResults(page.content || []);
+        } catch (err) { alert(err.message); }
+    }
+
+    function renderResults(members) {
+        const tbody = document.getElementById('resultsBody');
+        tbody.innerHTML = '';
+        members.forEach(m => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${m.memberId}</td>
+                <td>${m.firstName} ${m.lastName}</td>
+                <td>${m.dateOfBirth}</td>
+                <td>${m.planType || '-'}</td>
+                <td><span class="badge ${m.active ? 'badge-active' : 'badge-inactive'}">${m.active ? 'Active' : 'Inactive'}</span></td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    document.getElementById('memberForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+            await Api.createMember({
+                firstName: document.getElementById('firstName').value,
+                lastName: document.getElementById('lastName').value,
+                dateOfBirth: document.getElementById('dob').value,
+                phone: document.getElementById('phone').value,
+                email: document.getElementById('email').value,
+                planType: document.getElementById('planType').value
+            });
+            document.getElementById('memberForm').reset();
+            doSearch();
+        } catch (err) { alert(err.message); }
+    });
+
+    async function loadUsers() {
+        try {
+            const users = await Api.listUsers();
+            const tbody = document.getElementById('usersBody');
+            tbody.innerHTML = '';
+            users.forEach(u => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${u.username}</td>
+                    <td>${u.fullName}</td>
+                    <td>${u.role}</td>
+                    <td><span class="badge ${u.enabled ? 'badge-active' : 'badge-inactive'}">${u.enabled ? 'Active' : 'Disabled'}</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } catch (err) { alert(err.message); }
+    }
+
+    document.getElementById('userForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+            await Api.createUser({
+                username: document.getElementById('newUsername').value,
+                fullName: document.getElementById('newFullName').value,
+                password: document.getElementById('newPassword').value,
+                role: document.getElementById('newRole').value
+            });
+            document.getElementById('userForm').reset();
+            loadUsers();
+        } catch (err) { alert(err.message); }
+    });
+
+    doSearch();
+    loadUsers();
+</script>
+</body>
+</html>

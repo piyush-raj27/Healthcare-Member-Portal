@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Provider Dashboard · Healthcare Member Portal</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="brand">Healthcare Member Portal <span class="tag-provider">· PROVIDER</span></div>
+    <div>
+        <span class="user-info" id="userInfo"></span>
+        <button onclick="Auth.logout()">Logout</button>
+    </div>
+</div>
+
+<div class="container">
+    <div class="search-bar">
+        <input type="text" id="searchInput" placeholder="Search by member name or Member ID...">
+        <button onclick="doSearch()">Search</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr><th>Member ID</th><th>Name</th><th>DOB</th><th>Plan</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+    </table>
+
+    <div class="panel hidden" id="historyPanel">
+        <h2 id="historyTitle">Medical History</h2>
+        <div id="historyList"></div>
+
+        <h2 style="margin-top:22px;">Add Visit Entry</h2>
+        <form id="historyForm">
+            <label>Visit Date</label>
+            <input type="date" id="visitDate" required>
+            <label>Diagnosis</label>
+            <input type="text" id="diagnosis" required>
+            <label>Diagnosis Code (ICD-10)</label>
+            <input type="text" id="diagnosisCode" placeholder="e.g. J30.2">
+            <label>Treatment</label>
+            <input type="text" id="treatment">
+            <label>Notes</label>
+            <input type="text" id="notes">
+            <button type="submit" class="btn-primary">Save Entry</button>
+        </form>
+    </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+    Auth.requireRole('PROVIDER');
+    document.getElementById('userInfo').textContent = `${Auth.getFullName()} (${localStorage.getItem('username')})`;
+
+    let selectedMemberId = null;
+
+    async function doSearch() {
+        const q = document.getElementById('searchInput').value;
+        try {
+            const page = await Api.searchMembers(q);
+            renderResults(page.content || []);
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    function renderResults(members) {
+        const tbody = document.getElementById('resultsBody');
+        tbody.innerHTML = '';
+        members.forEach(m => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${m.memberId}</td>
+                <td>${m.firstName} ${m.lastName}</td>
+                <td>${m.dateOfBirth}</td>
+                <td>${m.planType || '-'}</td>
+                <td><span class="badge ${m.active ? 'badge-active' : 'badge-inactive'}">${m.active ? 'Active' : 'Inactive'}</span></td>
+                <td><button class="link-btn" onclick="viewHistory(${m.id}, '${m.firstName} ${m.lastName}')">View History</button></td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    async function viewHistory(memberId, name) {
+        selectedMemberId = memberId;
+        document.getElementById('historyPanel').classList.remove('hidden');
+        document.getElementById('historyTitle').textContent = `Medical History · ${name}`;
+        try {
+            const history = await Api.getMedicalHistory(memberId);
+            const list = document.getElementById('historyList');
+            list.innerHTML = history.length ? '' : '<p style="color:#8b98a5;font-size:13px;">No visits recorded yet.</p>';
+            history.forEach(h => {
+                const div = document.createElement('div');
+                div.className = 'history-item';
+                div.innerHTML = `
+                    <div class="visit-date">${h.visitDate} ${h.diagnosisCode ? '· ' + h.diagnosisCode : ''}</div>
+                    <div class="diagnosis">${h.diagnosis}</div>
+                    <div>${h.treatment || ''}</div>
+                    <div style="color:#8b98a5;font-size:12px;">${h.notes || ''}</div>
+                `;
+                list.appendChild(div);
+            });
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    document.getElementById('historyForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!selectedMemberId) { alert('Select a member first'); return; }
+        try {
+            await Api.addMedicalHistoryEntry({
+                memberId: selectedMemberId,
+                visitDate: document.getElementById('visitDate').value,
+                diagnosis: document.getElementById('diagnosis').value,
+                diagnosisCode: document.getElementById('diagnosisCode').value,
+                treatment: document.getElementById('treatment').value,
+                notes: document.getElementById('notes').value,
+                attendingProvider: Auth.getFullName()
+            });
+            document.getElementById('historyForm').reset();
+            viewHistory(selectedMemberId, document.getElementById('historyTitle').textContent.split('·')[1].trim());
+        } catch (err) {
+            alert(err.message);
+        }
+    });
+
+    // initial load
+    doSearch();
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+     "version": "0.2.0",
+     "configurations": [
+       {
+         "type": "java",
+         "name": "MemberPortalApplication",
+         "request": "launch",
+         "mainClass": "com.healthcare.portal.MemberPortalApplication",
+         "projectName": "member-portal",
+         "env": {
+           "DB_HOST": "localhost",
+           "DB_PORT": "3306",
+           "DB_NAME": "member_portal",
+           "DB_USERNAME": "root",
+           "DB_PASSWORD": "Kishu@1611",
+           "JWT_SECRET": "some-long-random-32-character-secret-key-here"
+         }
+       }
+     ]
+   }

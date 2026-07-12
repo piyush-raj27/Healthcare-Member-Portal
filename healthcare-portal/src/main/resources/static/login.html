@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Login · Healthcare Member Portal</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="center-screen">
+    <div class="card">
+        <h1>Healthcare Member Portal</h1>
+        <p class="subtitle">Sign in to continue</p>
+
+        <form id="loginForm">
+            <label for="username">Username</label>
+            <input type="text" id="username" required autocomplete="username">
+
+            <label for="password">Password</label>
+            <input type="password" id="password" required autocomplete="current-password">
+
+            <div class="error-msg" id="errorMsg"></div>
+
+            <button type="submit" class="btn-primary">Sign In</button>
+        </form>
+
+        <div class="hint">
+            Demo accounts &mdash; Admin: <b>admin / Admin@123</b><br>
+            Provider: <b>dr.rao / Provider@123</b>
+        </div>
+    </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+    // If already logged in, skip straight to the right dashboard.
+    if (Auth.getToken()) {
+        window.location.href = Auth.getRole() === 'ADMIN' ? '/admin-dashboard.html' : '/provider-dashboard.html';
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+        const errorMsg = document.getElementById('errorMsg');
+        errorMsg.textContent = '';
+
+        try {
+            const result = await Api.login(username, password);
+            Auth.saveSession(result);
+            window.location.href = result.role === 'ADMIN' ? '/admin-dashboard.html' : '/provider-dashboard.html';
+        } catch (err) {
+            errorMsg.textContent = err.message || 'Login failed';
+        }
+    });
+</script>
+</body>
+</html>
